@@ -1,0 +1,15 @@
+# The collector's SQLite database is attached read-only as `gtfsrt`; models are
+# built in a separate DuckDB file. GTFSRT_DB and DBT_DUCKDB_PATH override the paths.
+transit_delays:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'warehouse.duckdb') }}"
+      threads: 4
+      extensions: [sqlite]
+      attach:
+        - path: "{{ env_var('GTFSRT_DB', 'sample/gtfsrt.db') }}"
+          type: sqlite
+          alias: gtfsrt
+          read_only: true

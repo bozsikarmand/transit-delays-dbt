@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Synthetic sample database
+        run: uv run python scripts/make_sample.py
+      - name: dbt build (models, data tests, unit test)
+        run: uv run dbt build --profiles-dir .
+      - name: Incremental models against a pruning source
+        run: uv run python scripts/check_incremental.py
+      - name: Report
+        run: uv run python report/build.py --synthetic
+      - uses: actions/upload-artifact@v5
+        with:
+          name: report
+          path: report/out/index.html

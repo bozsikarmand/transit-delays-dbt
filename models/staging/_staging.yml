@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: stg_gtfsrt__line_hour
+    description: Hourly route statistics, renamed, with UTC and local timestamps.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [hour_epoch, route_id]
+      - expression_true:
+          arguments:
+            expression: "late_observations <= observations"
+      - expression_true:
+          arguments:
+            expression: "median_delay_s <= p90_delay_s and p90_delay_s <= max_delay_s"
+    columns:
+      - name: hour_epoch
+        data_tests: [not_null]
+      - name: route_id
+        data_tests: [not_null]
+      - name: observations
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0}
+      - name: avg_delay_s
+        description: Mean delay in seconds; the collector drops delays outside -300..10800 s.
+        data_tests:
+          - value_between:
+              arguments: {min_value: -300, max_value: 10800}
+
+  - name: stg_gtfsrt__network_hour
+    columns:
+      - name: hour_epoch
+        data_tests: [unique, not_null]
+      - name: minutes_collected
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 60}
+
+  - name: stg_gtfsrt__fetch_log
+    columns:
+      - name: fetch_id
+        data_tests: [unique, not_null]
+      - name: feed
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [trip_updates, vehicle_positions, alerts]
+      - name: outcome
+        data_tests: [not_null]
+
+  - name: stg_gtfs__routes
+    columns:
+      - name: route_id
+        data_tests: [unique, not_null]
+
+  - name: stg_gtfs__stops
+    columns:
+      - name: stop_id
+        data_tests: [unique, not_null]

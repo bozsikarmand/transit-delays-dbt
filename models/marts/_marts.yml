@@ -1,0 +1,109 @@
+version: 2
+
+models:
+  - name: dim_route
+    description: Routes from the static GTFS, plus routes seen in the feeds that it lacks.
+    columns:
+      - name: route_id
+        data_tests: [unique, not_null]
+      - name: in_static_gtfs
+        description: False for a route that only appears in the realtime feeds.
+
+  - name: fct_route_hour
+    description: >
+      One row per route and hour, incremental. Times are local (Europe/Budapest);
+      service_date_local is the calendar date of the hour.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [hour_epoch, route_id]
+    columns:
+      - name: route_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_route')
+                field: route_id
+      - name: late_share
+        description: Share of observations at least 5 minutes late.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: fct_route_minute
+    description: Archive of the per-minute rows, which the collector deletes after 48 hours.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [minute_epoch, route_id]
+
+  - name: mart_route_daily
+    description: >
+      Daily figures per route. avg_delay_s and late_share are weighted by
+      observations and exact; percentiles are not combinable, so only the worst
+      hourly p90 and the median of the hourly medians are given.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [service_date_local, route_id]
+    columns:
+      - name: late_share
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: mart_route_hour_of_week
+    description: Typical delay by ISO weekday (1 = Monday) and hour of day, per route.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [route_id, iso_weekday, hour_of_day]
+
+  - name: mart_stop_hotspots
+    description: Stops ranked by summed delay among each route's hourly top-30 stops.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [route_id, stop_id]
+
+  - name: mart_network_daily
+    columns:
+      - name: service_date_local
+        data_tests: [unique, not_null]
+
+  - name: mart_network_hour_of_week
+    description: Network-wide typical delay by ISO weekday and hour of day.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [iso_weekday, hour_of_day]
+
+  - name: mart_feed_health_daily
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [service_date_local, feed]
+    columns:
+      - name: ok_share
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+
+unit_tests:
+  - name: daily_mean_is_weighted_by_observations
+    description: >
+      Two hours of one route: 10 observations averaging 60 s and 30 averaging 300 s.
+      The daily mean is 240 s (not 180 s), late share 15 of 40.
+    model: mart_route_daily
+    given:
+      - input: ref('fct_route_hour')
+        rows:
+          - {service_date_local: 2026-12-01, route_id: "3010", hour_of_day: 7, observations: 10, avg_delay_s: 60, late_observations: 0, median_delay_s: 50, p90_delay_s: 120, max_delay_s: 200, vehicle_minutes: 120}
+          - {service_date_local: 2026-12-01, route_id: "3010", hour_of_day: 8, observations: 30, avg_delay_s: 300, late_observations: 15, median_delay_s: 290, p90_delay_s: 500, max_delay_s: 900, vehicle_minutes: 180}
+      - input: ref('dim_route')
+        rows:
+          - {route_id: "3010", route_name: "1", mode: tram}
+    expect:
+      rows:
+        - {service_date_local: 2026-12-01, route_id: "3010", hours_with_data: 2, observations: 40, avg_delay_s: 240, late_share: 0.375, worst_hourly_p90_s: 500, max_delay_s: 900, vehicle_hours: 5, worst_hour_of_day: 8}

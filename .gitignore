@@ -1,0 +1,10 @@
+target/
+dbt_packages/
+logs/
+.venv/
+*.duckdb
+*.duckdb.wal
+sample/gtfsrt.db
+report/out/
+__pycache__/
+.user.yml

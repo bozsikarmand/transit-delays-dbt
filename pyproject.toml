@@ -1,0 +1,27 @@
+[project]
+name = "transit-delays-dbt"
+version = "0.1.0"
+description = "dbt + DuckDB models and a static report over the gtfsrt-delays collector's SQLite database"
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+    "duckdb>=2.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# inline CSS, JS and HTML templates
+"report/build.py" = ["E501"]

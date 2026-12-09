@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: gtfsrt
+    description: >
+      SQLite database written by the gtfsrt-delays collector, attached read-only.
+      Times are Unix seconds (UTC) of the start of the minute or hour; delays are seconds.
+    database: gtfsrt
+    schema: main
+    tables:
+      - name: line_minute
+        description: Per-route statistics of one minute. The collector keeps 48 hours.
+        loaded_at_field: "to_timestamp(minute)"
+      - name: line_hour
+        description: Per-route statistics of one hour, with the top 30 stops by summed delay (JSON).
+        loaded_at_field: "to_timestamp(hour)"
+        freshness:
+          warn_after: {count: 2, period: hour}
+          error_after: {count: 6, period: hour}
+      - name: network_hour
+        description: Statistics of all observations of one hour.
+      - name: fetch_log
+        description: One row per feed download (30 days kept).
