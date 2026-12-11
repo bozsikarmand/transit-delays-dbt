@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 from datetime import date
 from pathlib import Path
 
@@ -413,7 +414,7 @@ def build(wh: Path, out: Path, synthetic: bool, source: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--warehouse", default=str(ROOT / "warehouse.duckdb"))
+    ap.add_argument("--warehouse", default=os.environ.get("DBT_DUCKDB_PATH", str(ROOT / "warehouse.duckdb")))
     ap.add_argument("--out", default=str(ROOT / "report/out/index.html"))
     ap.add_argument("--synthetic", action="store_true", help="mark the page as synthetic sample data")
     ap.add_argument("--source", default="BKK open data (CC BY 4.0), collected with gtfsrt-delays")
